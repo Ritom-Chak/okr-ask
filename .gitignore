@@ -21,3 +21,10 @@ docker-compose.*.yml
 ._*
 .idea
 .vscode
+
+# Python (data generator)
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

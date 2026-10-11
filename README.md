@@ -70,3 +70,31 @@ them with the same rules as MyPrism's project dashboard.
    planted sentiment patterns (including the sentiment-before-Needs-Attention case).
 2. Query layer and the evaluation question set.
 3. The three question-answering approaches and the sentiment pipeline.
+
+## Synthetic data generator
+
+`generator/` is a Python package that builds a fictional organization (about 800 users, 40 org units, goals through key results, initiatives, 100 projects with milestones, deliverables, approvals and about 2,900 comments) and loads it into the MySQL database.
+
+Project health is not typed in. The generator creates the rows, then computes health with the same rules as MyPrism (`generator/health.py`), so what is stored always agrees with the rows. Each tracked project follows a planted scenario, for example a comment-sentiment decline 14 to 35 days before health moves to Needs Attention, or an overdue item that appears with no warning. The answers are written to CSV files for evaluation.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r generator/requirements.txt
+
+python -m pytest generator -q                 # 36 tests
+python -m generator                           # dry run, writes data/generated/*.csv
+python -m generator --load                    # insert into MySQL (tables must be empty)
+python -m generator --load --truncate         # replace existing rows in these tables
+```
+
+Start the NestJS app once with `DB_SYNCHRONIZE=true` first so the tables exist. The loader reads the `DB_*` values from `.env` and reads table definitions from the database, so it never duplicates the schema. `--truncate` deletes all rows in the 18 tables it loads.
+
+Options: `--seed`, `--users`, `--projects`, `--as-of` (the fictional "today", default 2026-10-11), `--out`.
+
+Ground-truth files in `data/generated/` (git-ignored):
+
+| File | Contents |
+| --- | --- |
+| `project_scenarios.csv` | Scenario per project, event date, sentiment decline start, lead days, resolution date |
+| `health_timeline.csv` | Weekly computed health for every tracked project |
+| `comment_truth.csv` | Intended sentiment score and label per comment |
