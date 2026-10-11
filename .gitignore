@@ -11,6 +11,7 @@ docker-compose.*.yml
 
 # Generated data and model artifacts
 /data/generated
+/data/logs
 /mlruns
 *.log
 

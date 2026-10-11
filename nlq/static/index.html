@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>okr-ask</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f27; --muted: #667085; --line: #e3e6eb;
+    --accent: #3b5bdb; --accent-text: #ffffff; --user: #eef1ff; --code: #f1f3f6; --warn: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --panel: #1c1f25; --text: #e8eaed; --muted: #98a2b3; --line: #2c3038;
+      --accent: #7c93f5; --accent-text: #11131a; --user: #232a45; --code: #252931; --warn: #f97066;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .app { max-width: 820px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding: 0 16px; }
+  header { padding: 22px 0 12px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+  .dot.ok { background: #12b76a; } .dot.bad { background: var(--warn); }
+  #log { flex: 1; padding: 8px 0 24px; display: flex; flex-direction: column; gap: 14px; }
+  .empty { color: var(--muted); padding: 28px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px;
+    padding: 7px 13px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .msg { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--panel); }
+  .msg.user { background: var(--user); border-color: transparent; align-self: flex-end; max-width: 85%; white-space: pre-wrap; }
+  .msg.error { border-color: var(--warn); color: var(--warn); white-space: pre-wrap; }
+  .answer > :first-child { margin-top: 0; } .answer > :last-child { margin-bottom: 0; }
+  .answer h1, .answer h2, .answer h3 { font-size: 15px; margin: 16px 0 6px; }
+  .answer ul, .answer ol { padding-left: 22px; margin: 6px 0; }
+  .answer li { margin: 3px 0; }
+  .answer p { margin: 8px 0; }
+  .answer table { border-collapse: collapse; margin: 10px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+  .answer th, .answer td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
+  .answer th { background: var(--code); }
+  .answer code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 13px; }
+  summary { cursor: pointer; }
+  .call { margin: 8px 0 0; padding: 8px 10px; background: var(--code); border-radius: 8px; color: var(--text); }
+  .call b { font-weight: 600; }
+  pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Menlo, monospace; }
+  form { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 18px; }
+  .box { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--line); background: var(--panel);
+    border-radius: 14px; padding: 8px; }
+  .box:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
+    font: inherit; max-height: 160px; padding: 6px 8px; }
+  button.send { border: 0; background: var(--accent); color: var(--accent-text); border-radius: 10px;
+    padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.send:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent);
+    border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>okr-ask</h1>
+    <span class="meta" id="status"><span class="dot"></span>checking…</span>
+  </header>
+
+  <div id="log">
+    <div class="empty" id="empty">
+      Ask a question about the OKRs and projects in the synthetic organization.
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <form id="form">
+    <div class="box">
+      <textarea id="q" rows="1" placeholder="Ask about projects, key results, overdue work, comments…" autofocus></textarea>
+      <button class="send" id="send" type="submit">Ask</button>
+    </div>
+    <div class="hint">Enter to send, Shift+Enter for a new line. Answers come from read-only database tools.</div>
+  </form>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+const EXAMPLES = [
+  'How many projects are in each health state?',
+  'Which projects are At Risk and why?',
+  'Which Healthy projects have falling comment sentiment?',
+  'Which in-progress projects have overdue milestones?',
+  'Which key results are Off Track in 2026?',
+  'How is each focus area doing in 2026?',
+];
+const $ = (id) => document.getElementById(id);
+const log = $('log'), q = $('q'), send = $('send');
+
+function render(markdown) {
+  if (window.marked && window.DOMPurify) {
+    return DOMPurify.sanitize(marked.parse(markdown, { breaks: true }));
+  }
+  const d = document.createElement('div'); d.style.whiteSpace = 'pre-wrap'; d.textContent = markdown; return d.outerHTML;
+}
+function el(cls, html) { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; return d; }
+function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function scroll() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+
+EXAMPLES.forEach((t) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t;
+  b.onclick = () => { q.value = t; ask(); }; $('chips').appendChild(b);
+});
+
+fetch('/health').then((r) => r.json()).then((h) => {
+  const ok = h.status === 'ok';
+  $('status').innerHTML = `<span class="dot ${ok ? 'ok' : 'bad'}"></span>${esc(h.model)} · data as of ${esc(h.asOf)}` +
+    (ok ? '' : ` · ${esc(h.database)}`);
+}).catch(() => { $('status').innerHTML = '<span class="dot bad"></span>service unreachable'; });
+
+async function ask() {
+  const text = q.value.trim();
+  if (text.length < 3 || send.disabled) return;
+  $('empty')?.remove();
+  log.appendChild(el('msg user', esc(text)));
+  q.value = ''; q.style.height = 'auto'; send.disabled = true;
+  const pending = el('msg', '<span class="spin"></span><span class="meta">Thinking… free-tier models can take up to a minute</span>');
+  log.appendChild(pending); scroll();
+  try {
+    const res = await fetch('/ask', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question: text }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+    const calls = data.tool_calls.map((c) =>
+      `<div class="call"><b>${esc(c.name)}</b> · ${c.returned ?? '–'} rows · ${c.ms} ms<pre>${esc(JSON.stringify(c.input, null, 2))}</pre></div>`).join('');
+    pending.className = 'msg';
+    pending.innerHTML = `<div class="answer">${render(data.answer || '(no answer)')}</div>
+      <details><summary>${data.tool_calls.length} tool call${data.tool_calls.length === 1 ? '' : 's'} ·
+        ${(data.latency_ms / 1000).toFixed(1)} s · ${data.input_tokens + data.output_tokens} tokens</summary>
+        ${calls || '<div class="call">No tools were called.</div>'}
+        <div class="call">model ${esc(data.model)} · ${data.iterations} model call${data.iterations === 1 ? '' : 's'} · ${data.input_tokens} in / ${data.output_tokens} out</div>
+      </details>`;
+  } catch (e) {
+    pending.className = 'msg error'; pending.textContent = e.message;
+  } finally { send.disabled = false; q.focus(); scroll(); }
+}
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); ask(); });
+q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 160) + 'px'; });
+</script>
+</body>
+</html>
