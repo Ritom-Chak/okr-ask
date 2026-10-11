@@ -1,0 +1,11 @@
+export enum ConfigParameters {
+  NODE_ENV = 'NODE_ENV',
+  PORT = 'PORT',
+  DB_HOST = 'DB_HOST',
+  DB_PORT = 'DB_PORT',
+  DB_USERNAME = 'DB_USERNAME',
+  DB_PASSWORD = 'DB_PASSWORD',
+  DB_NAME = 'DB_NAME',
+  DB_SYNCHRONIZE = 'DB_SYNCHRONIZE',
+  DB_LOGGING = 'DB_LOGGING',
+}

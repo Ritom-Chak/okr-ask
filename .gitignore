@@ -1,0 +1,23 @@
+/dist
+/node_modules
+/coverage
+*.tsbuildinfo
+
+# Environment files: never commit real values
+.env
+.env.*
+
+# Local Docker setup (kept out of the repo)
+docker-compose.yml
+docker-compose.*.yml
+
+# Generated data and model artifacts
+/data/generated
+/mlruns
+*.log
+
+# OS and IDE
+.DS_Store
+._*
+.idea
+.vscode
