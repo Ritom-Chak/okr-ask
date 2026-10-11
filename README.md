@@ -15,14 +15,34 @@ trailing commas, relaxed null checks). A Python service for the ML parts
 
 ## Run it
 
+Everything runs in Docker: MySQL, the NestJS API (hot reload) and the data generator.
+
 ```bash
-cp .env.example .env          # then set DB_PASSWORD (and DB_ROOT_PASSWORD if you like)
-docker compose up -d          # MySQL 8 on localhost:3307
-npm install
-npm run start:dev             # http://localhost:3100/nlq/health
+# 1. Create .env (git-ignored) with these variables, using your own passwords
+#    NODE_ENV=development
+#    PORT=3100
+#    DB_HOST=localhost          # used when you run npm on the host; compose overrides it
+#    DB_PORT=3307               # host port for MySQL; compose uses 3306 inside the network
+#    DB_USERNAME=nlq
+#    DB_PASSWORD=...
+#    DB_ROOT_PASSWORD=...
+#    DB_NAME=okr_ask
+#    DB_SYNCHRONIZE=true        # local only: creates tables from the entities on start
+#    DB_LOGGING=false
+
+docker compose up -d --build          # mysql + api
+docker compose ps                     # wait until both show "healthy"
+curl http://localhost:3100/nlq/health # {"status":"ok","database":"up"}
+
+docker compose run --rm generator --load   # fill the database with synthetic data
+docker compose logs -f api                 # follow API logs
+docker compose down                        # stop (data stays in the okr_ask_mysql_data volume)
+docker compose down -v                     # stop and delete the database volume
 ```
 
-`DB_SYNCHRONIZE=true` (local only) creates the tables from the entities on start.
+The `api` service uses the `development` stage of the `Dockerfile` with the source bind-mounted, like the Enterprise Performance service. The `production` stage builds a slim image: `docker build --target production -t okr-ask-api .`
+
+Without Docker for the API: start only MySQL (`docker compose up -d mysql`), then `npm install && npm run start:dev`.
 To see the SQL without touching the database: `npm run db:schema`.
 
 Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run typecheck`.
@@ -78,16 +98,15 @@ them with the same rules as MyPrism's project dashboard.
 Project health is not typed in. The generator creates the rows, then computes health with the same rules as MyPrism (`generator/health.py`), so what is stored always agrees with the rows. Each tracked project follows a planted scenario, for example a comment-sentiment decline 14 to 35 days before health moves to Needs Attention, or an overdue item that appears with no warning. The answers are written to CSV files for evaluation.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r generator/requirements.txt
-
-python -m pytest generator -q                 # 36 tests
-python -m generator                           # dry run, writes data/generated/*.csv
-python -m generator --load                    # insert into MySQL (tables must be empty)
-python -m generator --load --truncate         # replace existing rows in these tables
+docker compose run --rm generator                       # dry run, writes data/generated/*.csv
+docker compose run --rm generator --load                # insert into MySQL (tables must be empty)
+docker compose run --rm generator --load --truncate     # replace existing rows in these tables
+docker compose run --rm --entrypoint python generator -m pytest generator -q   # 36 tests
 ```
 
-Start the NestJS app once with `DB_SYNCHRONIZE=true` first so the tables exist. The loader reads the `DB_*` values from `.env` and reads table definitions from the database, so it never duplicates the schema. `--truncate` deletes all rows in the 18 tables it loads.
+Without Docker: `python -m venv .venv && source .venv/bin/activate && pip install -r generator/requirements.txt`, then `python -m generator ...` (set `DB_HOST=localhost` in `.env`).
+
+The API must have started once with `DB_SYNCHRONIZE=true` so the tables exist. The loader reads the `DB_*` values from `.env` and reads table definitions from the database, so it never duplicates the schema. `--truncate` deletes all rows in the 18 tables it loads.
 
 Options: `--seed`, `--users`, `--projects`, `--as-of` (the fictional "today", default 2026-10-11), `--out`.
 

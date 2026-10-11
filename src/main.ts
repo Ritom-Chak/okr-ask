@@ -1,7 +1,11 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  VERSION_NEUTRAL,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import { ConfigParameters } from '@app/common';
 import { AppModule } from './app.module';
 
@@ -13,7 +17,7 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
   app.enableVersioning({
     type: VersioningType.URI,
-    defaultVersion: ['', '1'],
+    defaultVersion: [VERSION_NEUTRAL, '1'],
   });
   app.setGlobalPrefix('nlq');
 
