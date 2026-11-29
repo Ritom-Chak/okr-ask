@@ -136,3 +136,9 @@ Run: `python -m generator.study.experiment` (4 presets x 3 seeds, about 2 minute
   - Boosting is not better than logistic regression except in the easy preset.
   - Weaker signal (hard) lowers every model, as expected. Absolute AUCs are modest (0.67 to 0.81), so the claims should stay about relative differences between signal groups.
 - Not done yet: calibration, feature importance, per-cause analysis, and a test on real MyPrism data.
+
+## Risk pipeline moved onto the database (Nov 2026)
+
+Phases 1 to 3 now also run on the database, not only on simulated CSV data. New package `risk/` (see
+`docs/RISK_PIPELINE.md`), entry point `python -m risk`, notebook `notebooks/risk_from_database.ipynb`, tests in
+`risk/tests`. The generator stays as the source of simulated training data. Phase 4 (plain-English queries) is not started.

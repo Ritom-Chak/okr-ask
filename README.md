@@ -54,6 +54,11 @@ To see the SQL without touching the database: `npm run db:schema`.
 
 Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run typecheck`.
 
+## Risk pipeline (Phases 1 to 3 on the database)
+
+`python -m risk` runs the whole study on whatever is in the database, including projects you create through the API.
+The notebook `notebooks/risk_from_database.ipynb` shows the same run with charts. See `docs/RISK_PIPELINE.md`.
+
 ## Data model
 
 ```

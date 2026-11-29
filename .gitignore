@@ -37,3 +37,6 @@ venv/
 .claude/settings.local.json
 Thumbs.db
 npm-debug.log*
+
+# Output of python -m risk
+/data/risk-runs
