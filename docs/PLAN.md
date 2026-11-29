@@ -1,0 +1,99 @@
+# Plan: rebuild the generator around hidden causes (Phase 1)
+
+## Why
+
+The current generator plants a sentiment drop 14 to 35 days before a rule-based health change.
+Finding that drop later proves nothing, because we put it there. The new design must make a
+model INFER trouble from noisy signs, with the real cause hidden.
+
+Study assumption: MyPrism has no health feature. The existing rule-based health (generator/health.py)
+stays in the repo because the nlq service uses it, but the study treats it as just one possible
+baseline, not as ground truth.
+
+## Core idea
+
+1. Each project gets hidden causes. The models never see them.
+2. The causes produce visible signs over time (weekly).
+3. The causes also (probabilistically) produce the outcome: the project goes wrong.
+4. We export the signs as features and the outcome as the label, split by project.
+
+Hidden causes, each a value in [0, 1] with an onset week (some projects have none, some have several):
+- team_stress: gloomier comments, more assignee changes, more overdue actions
+- scope_creep: repeated end-date changes, extra deliverables and milestones added, slipping milestones
+- dependency_delay: approvals stuck pending longer, milestones waiting on others
+- budget_pressure: spend runs ahead of progress
+
+## Definitions (fix these first, then write them into the code docstrings)
+
+- Planned end date: the project's end date at its start.
+- went_wrong (project outcome): the project finishes after its planned end date, OR its final
+  spend is above its planned budget. Completed, on-time, within-budget projects are 0.
+  Cancelled and on-hold projects are excluded from the prediction dataset (keep them in MySQL).
+- trouble_start_date: for went_wrong projects, the first date the trouble becomes visible in the data
+  (first milestone or deliverable overdue by more than 7 days, or spend above planned budget).
+- Prediction horizon: 4 weeks.
+- Weekly snapshot: for each tracked project and each week t while it is in progress and
+  before trouble_start_date, one row of features computed ONLY from data on or before t.
+- Snapshot label y_4w: 1 if trouble_start_date is in (t, t + 28 days], else 0.
+  Snapshots on or after trouble_start_date are dropped (they would leak).
+- Lead time (for evaluation): trouble_start_date minus the date of the first warning.
+
+## Knobs (config + CLI flags, with named presets)
+
+- signal_strength: how strongly causes move the signs (low / medium / high)
+- noise: random variation in signs, including projects with strong signs that do not fail
+- cause_to_trouble_delay: range in days between cause onset and trouble_start_date (default 14 to 35)
+- surprise_rate: share of went_wrong projects with no visible cause at all
+- false_alarm_rate: share of healthy projects that show strong signs anyway
+- seed
+
+Presets: `easy`, `default`, `hard`, plus `alt_generator` (different functional forms and
+vocabulary, used later to test a model trained on one version against another).
+Target label prevalence: 20 to 35 percent went_wrong (configurable).
+
+## Outputs
+
+Keep writing the MyPrism-shaped rows to MySQL exactly as today, so nlq still works.
+Add these files under data/study/ (CSV, plus a schema note in docs/):
+- project_latent.csv: project_id, each cause value, each cause onset date (ANALYSIS ONLY, never a feature)
+- project_outcome.csv: project_id, planned_end_date, final_end_date, planned_budget, final_spend,
+  went_wrong, trouble_start_date, split (train / val / test)
+- features_weekly.csv: project_id, week_start, features..., y_4w, split
+  Features, all computed from data up to week_start:
+  overdue milestones, overdue deliverables, overdue actions (counts), pending approvals (count and
+  oldest age in days), end-date changes in last 4 weeks, total schedule slip in days, budget burn
+  ratio (spend divided by planned spend for progress so far), progress percent, assignee changes in
+  last 4 weeks, comment count in last 4 weeks, mean comment sentiment in last 4 weeks (use the
+  existing sentiment module for now), sentiment change over last 4 weeks
+- hierarchy.csv: project_id, initiative_id, key_result_id, objective_id (for RQ2 later)
+- Split by PROJECT (60/20/20, fixed by seed). A project is never in two splits.
+
+## Order of work
+
+1. Write the definitions above into a short module (generator/study_defs.py) with tests.
+2. Add the latent-cause model: sample causes and onsets per project from the knobs.
+3. Drive the signs from the causes: comments and sentiment, approvals, milestone and deliverable
+   dates, end-date changes, assignee changes, spend. Reuse what exists in comments.py and projects.py.
+4. Derive the outcome and trouble_start_date from the causes plus noise (not from health.py rules).
+5. Export the study files. Check there is no leakage: a test must prove features at week t use
+   only data up to t.
+6. Add a baseline and evaluation harness in a new package study/:
+   - rule baseline: warn if any overdue item or pending approval exists
+   - metrics at the 4-week horizon: recall, false alarm rate, precision, mean lead time
+   - run on the validation split and print a table
+7. Document knobs and files in docs/GENERATOR.md.
+
+## Acceptance checks
+
+- Same seed gives identical output.
+- Existing tests still pass. The nlq service still answers a basic question after a fresh load.
+- went_wrong prevalence is inside the target range for the default preset.
+- Cause-to-trouble delay matches the config (check the distribution).
+- A test shows hard preset has weaker signs than easy preset.
+- No latent-cause column appears in features_weekly.csv.
+- The rule baseline's metrics come from a real run and are reported as preliminary.
+
+## Out of scope for Phase 1
+
+Training models (Phase 2), roll-up (Phase 3), the fine-tuned small model and the query-layer
+comparison (Phase 4), real data.
