@@ -122,3 +122,17 @@ REST CRUD for Projects, writing to the MySQL `project` table. Base URL `http://l
 - Child records of a project (each row carries `projectId`): `/projects/:projectId/milestones`, `/deliverables`, `/approvals`, each with `GET` (list), `GET /:id`, `POST`, `PUT /:id`, `DELETE /:id` (soft delete).
 - A deliverable's `milestoneId` must be a milestone of the same project. Approvals get `decidedAt` set when they become Approved or Rejected.
 - Project-to-project relations were considered and left out for now.
+
+## Phase 2: prediction models (Nov 2026)
+Code: generator/study/sentiment.py (text model), models.py (signal groups, models), experiment.py (runs everything).
+Run: `python -m generator.study.experiment` (4 presets x 3 seeds, about 2 minutes). Output: docs/results/phase2_results.md and CSVs.
+- Sentiment: TF-IDF + ridge regression trained on train comments only. Train comments are scored cross-fitted by project. It replaces the noisy stand-in score. Correlation with the true tone is about 0.90 to 0.96 (stand-in: 0.65 to 0.78). Comment text is template-generated, so this shows the pipeline works, not that real comments are this clean.
+- Signal groups: structured (no comments), comments only, combined. Models: logistic regression, gradient boosting.
+- Thresholds are set on val so false alarm rate equals the strict rule's. Everything is reported on test projects, mean over 3 seeds.
+- What the results show (see the tables for numbers):
+  - Both models beat the rules at the same false alarm rate. Default preset: recall about 0.38 vs 0.17, projects caught about 0.69 vs 0.44.
+  - Comments alone are the weakest group (ROC-AUC 0.56 to 0.69).
+  - Adding comments to structured signals helps clearly only in the easy preset (boosting 0.775 to 0.807). In default, hard and alt_generator the gain is within seed-to-seed noise.
+  - Boosting is not better than logistic regression except in the easy preset.
+  - Weaker signal (hard) lowers every model, as expected. Absolute AUCs are modest (0.67 to 0.81), so the claims should stay about relative differences between signal groups.
+- Not done yet: calibration, feature importance, per-cause analysis, and a test on real MyPrism data.
