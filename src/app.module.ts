@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigParameters, ENTITIES } from '@app/common';
 import { AppController } from './app.controller';
 import { envValidationSchema } from './config/env.validation';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { envValidationSchema } from './config/env.validation';
         timezone: 'Z',
       }),
     }),
+    ProjectsModule,
   ],
   controllers: [AppController],
 })

@@ -11,6 +11,7 @@ docker-compose.*.yml
 
 # Generated data and model artifacts
 /data/generated
+/data/study
 /data/logs
 /mlruns
 *.log
@@ -27,3 +28,12 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.venv*/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Editor, tool and OS leftovers
+.claude/settings.local.json
+Thumbs.db
+npm-debug.log*

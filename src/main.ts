@@ -14,7 +14,13 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   app.enableCors();
-  app.useGlobalPipes(new ValidationPipe({ transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: [VERSION_NEUTRAL, '1'],

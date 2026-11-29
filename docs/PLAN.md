@@ -97,3 +97,28 @@ Add these files under data/study/ (CSV, plus a schema note in docs/):
 
 Training models (Phase 2), roll-up (Phase 3), the fine-tuned small model and the query-layer
 comparison (Phase 4), real data.
+
+## Status and changes made while building (Phase 1, first version)
+
+Done: steps 1 to 7 of "Order of work", in a new package generator/study/ instead of editing projects.py.
+Why: the study needs about 1,500 projects for training and testing, while the MySQL demo data has 100.
+The MyPrism-shaped generator and the nlq service are untouched.
+
+Changes from the plan above:
+- Definitions and knobs live in generator/study/defs.py (not study_defs.py).
+- The simulator is standalone (generator/study/simulate.py). It reuses generator/comments.py for comment text.
+- Sentiment feature: sent_mean_4w and sent_delta_4w use a noisy score (intended tone plus noise, knob
+  sentiment_noise) that stands in for an imperfect sentiment model. Phase 2 replaces it with a trained model
+  scoring comments.csv.
+- The evaluation harness has two rule baselines (rule_any and rule_strict).
+- Spend and planned budget are simulated per project in project_outcome.csv only; MySQL rows have no spend column.
+
+## Projects API (added Nov 2026)
+REST CRUD for Projects, writing to the MySQL `project` table. Base URL `http://localhost:3100/nlq`.
+- `GET /projects` (page, limit, q, status, statusCategory, health, orgUnitId), `GET /projects/:id`, `POST /projects`, `PUT /projects/:id` (partial update), `DELETE /projects/:id` (soft delete).
+- `statusCategory` is derived from `status` if not sent; `orgUnitName` is filled from `orgUnitId`.
+- `health` cannot be sent by the client. It is computed by rules, so new projects have `health = null` until a compute step exists.
+- Postman collection: `docs/postman/okr-ask.postman_collection.json`.
+- Child records of a project (each row carries `projectId`): `/projects/:projectId/milestones`, `/deliverables`, `/approvals`, each with `GET` (list), `GET /:id`, `POST`, `PUT /:id`, `DELETE /:id` (soft delete).
+- A deliverable's `milestoneId` must be a milestone of the same project. Approvals get `decidedAt` set when they become Approved or Rejected.
+- Project-to-project relations were considered and left out for now.

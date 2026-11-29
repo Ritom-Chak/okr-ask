@@ -23,7 +23,8 @@ RQ1 and RQ2 are the core. RQ3 builds on the existing nlq/ prototype.
 ## Repo layout
 
 - src/            NestJS app (MyPrism-like API). Do not change unless asked.
-- generator/      Python synthetic data generator. Phase 1 work happens here. See docs/PLAN.md.
+- generator/      Python synthetic data generator (MyPrism-shaped rows for MySQL).
+- generator/study/ Phase 1 study dataset: hidden-cause simulator, weekly features, baseline. See docs/GENERATOR.md.
 - nlq/            Python FastAPI service: plain-English questions via typed read-only tools.
 - docker/, docker-compose.yml, Dockerfile  Docker setup (docker-compose.yml is git-ignored).
 - docs/PLAN.md    The detailed plan for the generator rebuild. Read it before coding.
