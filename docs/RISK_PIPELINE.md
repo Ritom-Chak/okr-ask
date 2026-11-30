@@ -35,3 +35,22 @@ Install: `pip install -r generator/requirements.txt jupyter` in a virtualenv.
   can supply. They rank projects; they are not exact probabilities.
 - The `generator` and its CSV experiments stay: they provide the simulated training data and the controlled Phase 2 and 3
   results in `docs/results`.
+
+## Hardening (what the pipeline guards against)
+
+| Risk | What happens |
+|---|---|
+| Dirty rows (missing or backwards dates, orphan milestones or approvals, duplicate projects or links, links to deleted rows) | `risk/checks.py` reports each with a count and what is done about it, and the run continues. The report is printed, saved as `data_quality.csv` and shown in the notebook |
+| Timezone-aware dates | Converted to plain dates, so comparisons never fail |
+| Information from the future | Each week's signs use only data dated on or before that week (tested by adding later events and checking nothing changes) |
+| Too little history | Phases 2 and 3 are skipped with a clear note (needs 50 weeks, 10 trouble weeks and 5 projects with trouble), while today's scores still run |
+| No comments yet | Comment-based models are skipped with a note instead of reporting meaningless numbers |
+| Few projects | The number of test groups shrinks to fit |
+| Values beyond the simulated training range | Scores still show, but `signs_outside_training_range` names the signs |
+| Speed | The weekly table is built in bulk per project: 1,000 projects in seconds |
+| Same data, different answer | Fixed seeds; two runs give identical tables (tested) |
+| Accidental writes | The pipeline only reads, uses the read-only database user first, and a test fails if write statements appear in its code |
+| Bad settings or `.env` | Settings are validated; the CLI prints a plain message for a missing setting, an unreachable database or a missing table |
+
+What is **not** tested here: a live MySQL server (the tests use SQLite and in-memory data), so run `python -m risk` once against
+your Docker database after any schema change.

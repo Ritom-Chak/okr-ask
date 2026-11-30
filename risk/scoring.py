@@ -28,6 +28,12 @@ def train_scoring_model(sim_features):
     return model, auc
 
 
+def training_ranges(sim_features):
+    """Smallest and largest value of each sign in the simulated training data."""
+    X = matrix([r for r in sim_features if r['split'] == 'train'], DB_FEATURES)
+    return {f: (float(np.nanmin(X[:, i])), float(np.nanmax(X[:, i]))) for i, f in enumerate(DB_FEATURES)}
+
+
 def project_signs(frames, owner, as_of, score_categories=('IN PROGRESS',), min_weeks=4):
     """One row per project with its current signs, and the reason when it cannot be scored."""
     P = frames.projects.copy()
@@ -66,16 +72,20 @@ def project_signs(frames, owner, as_of, score_categories=('IN PROGRESS',), min_w
     return P
 
 
-def score_projects(P, model):
+def score_projects(P, model, ranges=None):
     """Risk score and the signs pushing it up, for every project that can be scored."""
     S = P[P.reason_not_scored.isna()].copy()
     if S.empty:
-        S['risk'] = []; S['main_drivers'] = []
+        S['risk'] = []; S['main_drivers'] = []; S['signs_outside_training_range'] = []
         return S
-    X = S[DB_FEATURES].to_numpy(dtype=float)
+    X = S[DB_FEATURES].replace([np.inf, -np.inf], np.nan).to_numpy(dtype=float)
     S['risk'] = model.predict_proba(X)[:, 1]
     contrib = pd.DataFrame(model[:-1].transform(X) * model[-1].coef_[0], columns=DB_FEATURES, index=S.index)
     S['main_drivers'] = contrib.apply(lambda r: ', '.join(n for n, v in r.nlargest(3).items() if v > 0.05), axis=1)
+    if ranges:
+        S['signs_outside_training_range'] = [
+            ', '.join(f for i, f in enumerate(DB_FEATURES) if not np.isnan(row[i]) and not (ranges[f][0] <= row[i] <= ranges[f][1]))
+            for row in X]
     return S
 
 

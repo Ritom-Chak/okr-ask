@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from risk import panel, scoring, study
 from risk.db import Frames, load_frames, parse_dates, read_table
@@ -82,5 +82,8 @@ def test_study_refuses_when_history_is_too_thin():
 
 def test_load_frames_skips_soft_deleted_rows(tmp_path):
     eng = create_engine(f'sqlite:///{tmp_path / "t.db"}')
-    pd.DataFrame(dict(id=[1, 2], title=['a', 'b'], deletedAt=[None, '2026-01-01'])).to_sql('project', eng, index=False)
+    # Plain SQL, not DataFrame.to_sql, so the test also runs on SQLAlchemy 1.4
+    with eng.begin() as conn:
+        conn.execute(text('CREATE TABLE project (id INTEGER, title TEXT, deletedAt TEXT)'))
+        conn.execute(text("INSERT INTO project VALUES (1, 'a', NULL), (2, 'b', '2026-01-01')"))
     assert list(read_table(eng, 'project').id) == [1]

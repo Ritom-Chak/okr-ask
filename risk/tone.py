@@ -33,7 +33,7 @@ def comments_by_project(frames, text_model):
         c[c.entityName == 'Deliverable'].merge(frames.deliverables[['id', 'projectId']], left_on='entityId',
                                               right_on='id', suffixes=('', '_d')).assign(project_id=lambda d: d.projectId),
     ]
-    owner = pd.concat(parts)
+    owner = pd.concat([p for p in parts if len(p)] or parts[:1])
     owner = owner[owner.project_id.isin(frames.projects.id)].copy()
     owner['tone'] = text_model.predict(owner.message.astype(str).tolist()) if len(owner) else []
     return owner

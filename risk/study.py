@@ -1,4 +1,6 @@
 """Phase 2 (which signs predict trouble) and Phase 3 (roll-up to the initiative), on the weekly table from the database."""
+import warnings
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -49,28 +51,50 @@ def project_folds(project_ids, seed, folds):
     return {pid: i % folds for i, pid in enumerate(ids)}
 
 
+MIN_WEEKS, MIN_TROUBLE_WEEKS, MIN_TROUBLE_PROJECTS = 50, 10, 5
+
+
 def check_enough_data(panel):
-    if len(panel) < 50 or panel.y_4w.nunique() < 2 or panel.y_4w.sum() < 10:
-        raise ValueError(f'Not enough history for the study: {len(panel)} weeks, {int(panel.y_4w.sum())} trouble weeks. '
-                         'It needs at least 50 weeks and 10 trouble weeks.')
+    trouble_projects = int(panel.groupby('project_id').y_4w.max().sum()) if len(panel) else 0
+    if len(panel) < MIN_WEEKS or panel.y_4w.sum() < MIN_TROUBLE_WEEKS or trouble_projects < MIN_TROUBLE_PROJECTS:
+        raise ValueError(f'Not enough history for the study: {len(panel)} weeks, {int(panel.y_4w.sum())} trouble weeks, '
+                         f'{trouble_projects} projects with trouble. It needs at least {MIN_WEEKS} weeks, '
+                         f'{MIN_TROUBLE_WEEKS} trouble weeks and {MIN_TROUBLE_PROJECTS} projects with trouble.')
+
+
+def usable_groups(panel):
+    """Drop comment-based models when there are (almost) no comments, instead of reporting meaningless numbers."""
+    notes = []
+    has_comments = (panel.comment_count_4w > 0).mean() >= 0.05 and panel.sent_mean_4w.notna().any()
+    groups = dict(GROUPS)
+    if not has_comments:
+        groups = {'project signs': STRUCT}
+        notes.append('Fewer than 5% of project-weeks have comments, so the comments-only and combined models were skipped.')
+    return groups, notes
 
 
 def run_phase2(panel, folds=5, repeats=5, flag_share=0.10):
-    """Every week is scored by a model that never saw that week's project. Returns (results table, out-of-sample scores)."""
+    """Every week is scored by a model that never saw that week's project. Returns (results table, out-of-sample scores).
+    results.attrs['notes'] lists anything that was skipped and why."""
     check_enough_data(panel)
+    trouble_projects = int(panel.groupby('project_id').y_4w.max().sum())
+    folds = max(2, min(folds, panel.project_id.nunique(), trouble_projects))   # every fold should hold some trouble
+    groups, notes = usable_groups(panel)
     y = panel.y_4w.to_numpy()
     oof = {}
-    for seed in range(repeats):
-        fold = panel.project_id.map(project_folds(panel.project_id, seed, folds)).to_numpy()
-        for gname, cols in GROUPS.items():
-            for kind in ['logistic', 'boosting']:
-                s = np.zeros(len(panel))
-                for f in range(folds):
-                    tr, te = fold != f, fold == f
-                    if y[tr].sum() == 0 or te.sum() == 0:
-                        continue
-                    s[te] = make_model(kind).fit(panel.loc[tr, cols], y[tr]).predict_proba(panel.loc[te, cols])[:, 1]
-                oof[(f'{gname} / {kind}', seed)] = s
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='Skipping features without any observed values')
+        for seed in range(repeats):
+            fold = panel.project_id.map(project_folds(panel.project_id, seed, folds)).to_numpy()
+            for gname, cols in groups.items():
+                for kind in ['logistic', 'boosting']:
+                    s = np.zeros(len(panel))
+                    for f in range(folds):
+                        tr, te = fold != f, fold == f
+                        if y[tr].sum() == 0 or te.sum() == 0:
+                            continue
+                        s[te] = make_model(kind).fit(panel.loc[tr, cols], y[tr]).predict_proba(panel.loc[te, cols])[:, 1]
+                    oof[(f'{gname} / {kind}', seed)] = s
     rows = []
     for name in sorted({k[0] for k in oof}):
         r = np.array([(roc_auc_score(y, oof[(name, s)]), average_precision_score(y, oof[(name, s)]),
@@ -79,7 +103,9 @@ def run_phase2(panel, folds=5, repeats=5, flag_share=0.10):
     for name, flag in {'rules / loose': rule_loose(panel), 'rules / strict': rule_strict(panel)}.items():
         rows.append((name, roc_auc_score(y, flag), average_precision_score(y, flag), np.nan, 0, 0, 0))
     results = pd.DataFrame(rows, columns=['model', 'roc_auc', 'pr_auc', 'caught_in_top10pct', 'roc_sd', 'pr_sd', 'caught_sd']).set_index('model')
-    return results.loc[[m for m in MODEL_ORDER if m in results.index]], oof
+    results = results.loc[[m for m in MODEL_ORDER if m in results.index]]
+    results.attrs['notes'] = notes
+    return results, oof
 
 
 def noisy_or(p):
@@ -87,9 +113,11 @@ def noisy_or(p):
     return 1 - np.prod(1 - np.asarray(p))
 
 
-def run_phase3(panel, links, oof, repeats=5, base=BASE_MODEL):
+def run_phase3(panel, links, oof, repeats=5, base=None):
     """Compare ways of combining project risks into one initiative risk per week. An initiative has trouble in a week
     when at least one of its projects does. One-project initiatives are skipped."""
+    if base is None:
+        base = BASE_MODEL if any(k[0] == BASE_MODEL for k in oof) else 'project signs / logistic'
     link = links[['projectId', 'initiativeId']].drop_duplicates()
     week_start = panel.week.dt.to_period('W').dt.start_time
     out = []
@@ -108,5 +136,7 @@ def run_phase3(panel, links, oof, repeats=5, base=BASE_MODEL):
     res = (pd.DataFrame(out).groupby('method')
              .agg(roc_auc=('roc_auc', 'mean'), roc_sd=('roc_auc', 'std'), pr_auc=('pr_auc', 'mean'), pr_sd=('pr_auc', 'std'),
                   initiative_weeks=('n', 'first'), base_rate=('base_rate', 'first')))
-    return res.loc[['average', 'worst', 'at_least_one']].rename(
+    res = res.loc[['average', 'worst', 'at_least_one']]
+    res.attrs['base_model'] = base
+    return res.rename(
         index={'average': 'plain average', 'worst': 'worst project', 'at_least_one': 'chance at least one fails'})

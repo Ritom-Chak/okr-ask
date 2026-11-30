@@ -41,10 +41,15 @@ def make_engine(verbose=True):
 
 
 def read_table(engine, name, soft_deleted=True):
-    """One whole table. Rows deleted through the API (deletedAt set) are left out."""
+    """One whole table. Rows deleted through the API (deletedAt set) are left out.
+
+    Builds the table without pd.read_sql, because pandas 2.2+ rejects SQLAlchemy 1.4 connections there.
+    coerce_float turns database decimals into floats, as pd.read_sql does."""
     sql = f'SELECT * FROM `{name}`' + (' WHERE deletedAt IS NULL' if soft_deleted else '')
     with engine.connect() as conn:
-        return pd.read_sql(text(sql), conn)
+        result = conn.execute(text(sql))
+        rows = [tuple(row) for row in result]
+        return pd.DataFrame.from_records(rows, columns=list(result.keys()), coerce_float=True)
 
 
 @dataclass
@@ -76,7 +81,9 @@ def parse_dates(frames: Frames) -> Frames:
         df = getattr(frames, attr)
         for col in cols:
             if col in df.columns:
-                df[col] = pd.to_datetime(df[col])
+                df[col] = pd.to_datetime(df[col], errors='coerce')
+                if getattr(df[col].dt, 'tz', None) is not None:      # compare dates as plain dates, whatever the server timezone
+                    df[col] = df[col].dt.tz_localize(None)
     return frames
 
 
