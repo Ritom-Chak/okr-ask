@@ -17,35 +17,6 @@ trailing commas, relaxed null checks). A Python service for the ML parts
 
 Everything runs in Docker: MySQL, the NestJS API (hot reload) and the data generator.
 
-```bash
-# 1. Create .env (git-ignored) with these variables, using your own passwords
-#    NODE_ENV=development
-#    PORT=3100
-#    DB_HOST=localhost          # used when you run npm on the host; compose overrides it
-#    DB_PORT=3307               # host port for MySQL; compose uses 3306 inside the network
-#    DB_USERNAME=nlq
-#    DB_PASSWORD=...
-#    DB_ROOT_PASSWORD=...
-#    DB_NAME=okr_ask
-#    DB_SYNCHRONIZE=true        # local only: creates tables from the entities on start
-#    DB_LOGGING=false
-#    DB_READONLY_USER=nlq_ro    # SELECT-only user for the NLQ service
-#    DB_READONLY_PASSWORD=...
-#    NLQ_API_KEY=...            # key for the model provider (see NLQ service below)
-#    NLQ_PROVIDER=openai_compatible  (or anthropic)
-#    NLQ_BASE_URL=https://api.mistral.ai/v1
-#    NLQ_MODEL=mistral-small-latest
-#    NLQ_AS_OF=2026-10-11         (optional; the fictional "today", match the generator)
-
-docker compose up -d --build          # mysql + api
-docker compose ps                     # wait until both show "healthy"
-curl http://localhost:3100/nlq/health # {"status":"ok","database":"up"}
-
-docker compose run --rm generator --load   # fill the database with synthetic data
-docker compose logs -f api                 # follow API logs
-docker compose down                        # stop (data stays in the okr_ask_mysql_data volume)
-docker compose down -v                     # stop and delete the database volume
-```
 
 The `api` service uses the `development` stage of the `Dockerfile` with the source bind-mounted, like the Enterprise Performance service. The `production` stage builds a slim image: `docker build --target production -t okr-ask-api .`
 
@@ -96,19 +67,6 @@ Assignee           polymorphic: user + entityName + entityId + role
 Health labels are Healthy, Needs Attention and At Risk. The generator will compute
 them with the same rules as MyPrism's project dashboard.
 
-### Differences from MyPrism (kept deliberately small)
-
-| MyPrism | Here | Why |
-| --- | --- | --- |
-| Separate microservices | One service | Keeps the dissertation about the NL layer, not messaging |
-| Cross-service links through relation tables | Plain join tables (Initiative-Project) | Simple, typed joins for query generation |
-| Per-entity `*User` tables and `Assignee` | One polymorphic `Assignee` with a role | Same "unassigned" meaning with less code |
-| `ProjectStatus` entity with a category | `statusCategory` column on `Project` | The health rules read only the category |
-| `MeasurementType` / `UnitOfMeasure` entities | Text columns on `KeyResult` | Not needed for the study |
-| Approvals in the Action service | Small `Approval` table | Health rules only check for pending approvals |
-| Users in another service, copied as strings | `User` table | Needed to generate 700-1000 users |
-| Audit columns `createdBy` etc. | Only `createdAt`, `updatedAt`, `deletedAt` | Not needed |
-| Auth, tenancy, messaging, telemetry | Left out | Not part of the research |
 
 ## Next steps
 
