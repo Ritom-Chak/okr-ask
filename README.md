@@ -54,6 +54,19 @@ To see the SQL without touching the database: `npm run db:schema`.
 
 Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run typecheck`.
 
+## Web UI (projects and what is tagged to them)
+
+An Angular app in `web/` that shows projects and their milestones, deliverables and approvals, with create, edit and delete for each. It calls the existing `/nlq/projects` API and changes nothing in `src/`.
+
+```bash
+docker compose up -d --build      # API on http://localhost:3100
+cd web && npm install && npm start   # UI on http://localhost:4200 (proxies /nlq to port 3100)
+```
+
+Comments can be added on the project, a milestone or a deliverable (`/nlq/projects/:id/comments`). The risk notebook reads the same rows, so a new comment shows up on its next run.
+
+Notes: health is computed by the API, so the UI only shows it. Clearing a field in an edit form leaves the old value, because the API treats a missing field as "no change".
+
 ## Risk pipeline (Phases 1 to 3 on the database)
 
 `python -m risk` runs the whole study on whatever is in the database, including projects you create through the API.

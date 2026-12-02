@@ -23,6 +23,7 @@ RQ1 and RQ2 are the core. RQ3 builds on the existing nlq/ prototype.
 ## Repo layout
 
 - src/            NestJS app (MyPrism-like API). Do not change unless asked.
+- web/            Angular UI for projects and their milestones, deliverables, approvals (calls the API in src/).
 - generator/      Python synthetic data generator (MyPrism-shaped rows for MySQL).
 - generator/study/ Phase 1 study dataset: hidden-cause simulator, weekly features, baseline. See docs/GENERATOR.md.
 - nlq/            Python FastAPI service: plain-English questions via typed read-only tools.

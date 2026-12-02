@@ -1,0 +1,6 @@
+{
+  "/nlq": {
+    "target": "http://localhost:3100",
+    "secure": false
+  }
+}
