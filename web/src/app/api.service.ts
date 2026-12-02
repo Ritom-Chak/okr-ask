@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ChildPath, Comment, Page, Project, Row } from './models';
+import { ChildPath, Comment, Page, Project, Row, User } from './models';
 
 // The API prefix is /nlq. The dev server proxies it to the NestJS app (see proxy.conf.json).
 const BASE = '/nlq';
@@ -56,6 +56,30 @@ export class ApiService {
 
   deleteChild(projectId: number, path: ChildPath, id: number): Observable<unknown> {
     return this.http.delete(`${BASE}/projects/${projectId}/${path}/${id}`);
+  }
+
+  listUsers(query: { page: number; limit: number; q?: string; isActive?: boolean }): Observable<Page<User>> {
+    let params = new HttpParams().set('page', query.page).set('limit', query.limit);
+    if (query.q) params = params.set('q', query.q);
+    if (query.isActive !== undefined) params = params.set('isActive', query.isActive);
+    return this.http.get<Page<User>>(`${BASE}/users`, { params });
+  }
+
+  // Active users for the dropdowns (author, requested by).
+  activeUsers(): Observable<Page<User>> {
+    return this.listUsers({ page: 1, limit: 200, isActive: true });
+  }
+
+  createUser(body: Row): Observable<User> {
+    return this.http.post<User>(`${BASE}/users`, body);
+  }
+
+  updateUser(id: number, body: Row): Observable<User> {
+    return this.http.put<User>(`${BASE}/users/${id}`, body);
+  }
+
+  deleteUser(id: number): Observable<unknown> {
+    return this.http.delete(`${BASE}/users/${id}`);
   }
 
   // All comments on the project, its milestones and its deliverables (newest first).

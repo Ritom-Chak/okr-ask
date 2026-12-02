@@ -1,7 +1,7 @@
 import { Component, OnInit, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Field, toForm } from './fields';
-import { Milestone, Row } from './models';
+import { Milestone, Row, User } from './models';
 
 // One create/edit form, driven by a field list. Used for projects and for the three child lists.
 @Component({
@@ -34,6 +34,20 @@ import { Milestone, Row } from './models';
                   }
                 </select>
               }
+              @case ('user') {
+                <select [name]="f.key" [(ngModel)]="form[f.key]">
+                  <option [ngValue]="null">(none)</option>
+                  @for (u of users(); track u.id) {
+                    <option [ngValue]="u.id">{{ u.name }}</option>
+                  }
+                </select>
+              }
+              @case ('bool') {
+                <select [name]="f.key" [(ngModel)]="form[f.key]">
+                  <option [ngValue]="true">Yes</option>
+                  <option [ngValue]="false">No</option>
+                </select>
+              }
               @case ('number') {
                 <input type="number" step="any" min="0" [attr.max]="f.max ?? null" [name]="f.key" [(ngModel)]="form[f.key]" />
               }
@@ -62,6 +76,7 @@ export class FormCard implements OnInit {
   readonly fields = input.required<Field[]>();
   readonly initial = input<Row>({});
   readonly milestones = input<Milestone[]>([]);
+  readonly users = input<User[]>([]);
   readonly busy = input(false);
   readonly error = input('');
   readonly saved = output<Row>();

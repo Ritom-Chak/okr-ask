@@ -33,7 +33,13 @@ export class CreateCommentDto {
   @Min(1)
   entityId?: number;
 
-  // There is no login yet, so the author is typed in. The defaults keep a demo quick.
+  // The author. Name and email are copied from this user, as MyPrism stores them on the comment.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  userId?: number;
+
+  // Only used when userId is left out (there is no login yet).
   @IsOptional()
   @IsString()
   @MaxLength(255)

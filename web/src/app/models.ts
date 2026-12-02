@@ -72,7 +72,19 @@ export interface Comment {
   message: string;
   entityName: 'Project' | 'Milestone' | 'Deliverable';
   entityId: number;
+  userId?: number;
   name: string;
   email: string;
   createdAt: string;
+}
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  initials?: string;
+  userType?: string;
+  isActive: boolean;
+  orgUnitId?: number;
+  orgUnitName?: string;
 }

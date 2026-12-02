@@ -63,6 +63,8 @@ docker compose up -d --build      # API on http://localhost:3100
 cd web && npm install && npm start   # UI on http://localhost:4200 (proxies /nlq to port 3100)
 ```
 
+Users are managed at `/nlq/users` (list, create, edit, delete) and on the Users page. A comment is posted as a chosen user, and an approval's "requested by" is picked from the active users.
+
 Comments can be added on the project, a milestone or a deliverable (`/nlq/projects/:id/comments`). The risk notebook reads the same rows, so a new comment shows up on its next run.
 
 Notes: health is computed by the API, so the UI only shows it. Clearing a field in an edit form leaves the old value, because the API treats a missing field as "no change".

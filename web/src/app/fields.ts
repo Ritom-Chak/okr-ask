@@ -1,7 +1,7 @@
 import { ChildPath, Row } from './models';
 
 // Field lists for the forms. Option values copy the enums in src/common/constants/status.enum.ts.
-export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'milestone';
+export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'milestone' | 'user' | 'bool';
 
 export interface Field {
   key: string;
@@ -43,6 +43,14 @@ export const PROJECT_FIELDS: Field[] = [
   { key: 'actualCostToDate', label: 'Cost to date', type: 'number' },
   { key: 'currencyIsoCode', label: 'Currency (3 letters)', type: 'text' },
   { key: 'description', label: 'Description', type: 'textarea' },
+];
+
+export const USER_FIELDS: Field[] = [
+  { key: 'name', label: 'Name', type: 'text', required: true },
+  { key: 'email', label: 'Email', type: 'text', required: true },
+  { key: 'userType', label: 'Type', type: 'text' },
+  { key: 'isActive', label: 'Active', type: 'bool' },
+  { key: 'orgUnitId', label: 'Org unit id', type: 'number' },
 ];
 
 export const MILESTONES: PanelConfig = {
@@ -88,7 +96,7 @@ export const APPROVALS: PanelConfig = {
   fields: [
     { key: 'title', label: 'Title', type: 'text', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Pending', 'Approved', 'Rejected'] },
-    { key: 'requestedById', label: 'Requested by (user id)', type: 'number' },
+    { key: 'requestedById', label: 'Requested by', type: 'user' },
     { key: 'decidedAt', label: 'Decided on', type: 'date' },
   ],
 };
@@ -98,7 +106,7 @@ export function toForm(row: Row, fields: Field[]): Row {
   const out: Row = {};
   for (const f of fields) {
     const v = row[f.key];
-    if (v === null || v === undefined) out[f.key] = f.type === 'milestone' ? null : '';
+    if (v === null || v === undefined) out[f.key] = f.type === 'milestone' || f.type === 'user' ? null : f.type === 'bool' ? true : '';
     else out[f.key] = f.type === 'date' ? String(v).slice(0, 10) : v;
   }
   return out;
@@ -110,7 +118,7 @@ export function toPayload(values: Row, fields: Field[]): Row {
   for (const f of fields) {
     const v = values[f.key];
     if (v === '' || v === null || v === undefined) continue;
-    out[f.key] = f.type === 'number' || f.type === 'milestone' ? Number(v) : v;
+    out[f.key] = f.type === 'number' || f.type === 'milestone' || f.type === 'user' ? Number(v) : v;
   }
   return out;
 }

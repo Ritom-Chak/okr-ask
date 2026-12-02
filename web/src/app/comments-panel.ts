@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from './api.service';
-import { Comment, Deliverable, Milestone } from './models';
+import { Comment, Deliverable, Milestone, User } from './models';
 
 // Comments on the project, its milestones and its deliverables. The risk notebook reads the same rows.
 @Component({
@@ -25,7 +25,12 @@ import { Comment, Deliverable, Milestone } from './models';
               <option [value]="'Deliverable:' + d.id">Deliverable: {{ d.title }}</option>
             }
           </select>
-          <input type="text" name="author" placeholder="Your name (optional)" [(ngModel)]="author" />
+          <select name="author" [(ngModel)]="authorId" (ngModelChange)="rememberAuthor()">
+            <option [ngValue]="null">Post as… (demo user)</option>
+            @for (u of users(); track u.id) {
+              <option [ngValue]="u.id">{{ u.name }}</option>
+            }
+          </select>
           <button type="submit" class="primary" [disabled]="busy() || !message.trim()">Add comment</button>
         </div>
       </form>
@@ -67,6 +72,7 @@ export class CommentsPanel implements OnInit {
   readonly projectId = input.required<number>();
   readonly milestones = input<Milestone[]>([]);
   readonly deliverables = input<Deliverable[]>([]);
+  readonly users = input<User[]>([]);
 
   protected readonly comments = signal<Comment[]>([]);
   protected readonly busy = signal(false);
@@ -74,9 +80,28 @@ export class CommentsPanel implements OnInit {
   protected readonly editingId = signal<number | null>(null);
 
   protected message = '';
-  protected author = '';
+  protected authorId: number | null = this.savedAuthor();
   protected target = 'Project:0';
   protected editText = '';
+
+  // The chosen author is remembered in this browser only, as a light demo convenience.
+  private savedAuthor(): number | null {
+    try {
+      const v = localStorage.getItem('okr-ask.author');
+      return v ? Number(v) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected rememberAuthor(): void {
+    try {
+      if (this.authorId === null) localStorage.removeItem('okr-ask.author');
+      else localStorage.setItem('okr-ask.author', String(this.authorId));
+    } catch {
+      /* storage unavailable: ignore */
+    }
+  }
 
   ngOnInit(): void {
     this.load();
@@ -106,7 +131,7 @@ export class CommentsPanel implements OnInit {
       body['entityName'] = entityName;
       body['entityId'] = Number(id);
     }
-    if (this.author.trim()) body['name'] = this.author.trim();
+    if (this.authorId !== null) body['userId'] = this.authorId;
     this.busy.set(true);
     this.error.set('');
     this.api.createComment(this.projectId(), body).subscribe({

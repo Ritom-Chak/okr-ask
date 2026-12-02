@@ -5,6 +5,7 @@ import { ConfigParameters, ENTITIES } from '@app/common';
 import { AppController } from './app.controller';
 import { envValidationSchema } from './config/env.validation';
 import { ProjectsModule } from './projects/projects.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ProjectsModule } from './projects/projects.module';
       }),
     }),
     ProjectsModule,
+    UsersModule,
   ],
   controllers: [AppController],
 })

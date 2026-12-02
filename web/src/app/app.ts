@@ -8,7 +8,8 @@ import { ApiService } from './api.service';
   template: `
     <header>
       <a routerLink="/" class="brand">okr-ask</a>
-      <span class="muted">Projects and what is tagged to them</span>
+      <a routerLink="/">Projects</a>
+      <a routerLink="/users">Users</a>
       <span class="spacer"></span>
       <span class="muted"><span class="dot" [class.ok]="up() === true" [class.bad]="up() === false"></span>{{ label() }}</span>
     </header>

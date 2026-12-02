@@ -22,6 +22,7 @@ function build(over: Partial<Record<string, any>> = {}) {
     projects: repo(),
     milestones: repo(),
     deliverables: repo(),
+    users: repo(),
     ...over,
   };
   r.projects.findOne.mockResolvedValue({ id: 4 });
@@ -30,6 +31,7 @@ function build(over: Partial<Record<string, any>> = {}) {
     r.projects as any,
     r.milestones as any,
     r.deliverables as any,
+    r.users as any,
   );
   return { svc, r };
 }
@@ -46,6 +48,36 @@ describe('comments', () => {
         name: 'Demo User',
       }),
     );
+  });
+
+  it('copies name and email from the chosen user, and rejects a missing or inactive one', async () => {
+    const { svc, r } = build();
+    r.users.findOne.mockResolvedValueOnce({
+      id: 12,
+      name: 'Asha Rao',
+      email: 'asha@x.com',
+      isActive: true,
+    });
+    await svc.create(4, { message: 'Hi', userId: 12 });
+    expect(r.comments.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Asha Rao',
+        email: 'asha@x.com',
+        userId: 12,
+      }),
+    );
+    r.users.findOne.mockResolvedValueOnce(null);
+    await expect(
+      svc.create(4, { message: 'x', userId: 99 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    r.users.findOne.mockResolvedValueOnce({
+      id: 3,
+      name: 'Off',
+      isActive: false,
+    });
+    await expect(
+      svc.create(4, { message: 'x', userId: 3 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns 404 when the project does not exist', async () => {

@@ -2,7 +2,7 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { ApiService } from './api.service';
 import { Field, PanelConfig, toPayload } from './fields';
 import { FormCard } from './form-card';
-import { Milestone, Row } from './models';
+import { Milestone, Row, User } from './models';
 
 // A list of rows that belong to a project (milestones, deliverables or approvals) with add, edit, delete.
 @Component({
@@ -21,6 +21,7 @@ import { Milestone, Row } from './models';
           [fields]="config().fields"
           [initial]="editing()!.row"
           [milestones]="milestones()"
+          [users]="users()"
           [busy]="busy()"
           [error]="error()"
           (saved)="save($event)"
@@ -74,6 +75,7 @@ export class ChildPanel {
   readonly projectId = input.required<number>();
   readonly rows = input.required<Row[]>();
   readonly milestones = input<Milestone[]>([]);
+  readonly users = input<User[]>([]);
   readonly changed = output<void>();
 
   protected readonly editing = signal<{ id?: number; row: Row } | null>(null);
@@ -90,6 +92,7 @@ export class ChildPanel {
     const type = this.config().fields.find((f: Field) => f.key === key)?.type;
     if (type === 'date') return String(v).slice(0, 10);
     if (type === 'milestone') return this.milestones().find((m) => m.id === v)?.title ?? `#${v}`;
+    if (type === 'user') return this.users().find((u) => u.id === v)?.name ?? `User #${v}`;
     if (key === 'progress') return `${v}%`;
     return String(v);
   }

@@ -5,7 +5,7 @@ import { APPROVALS, DELIVERABLES, MILESTONES, PROJECT_FIELDS, toPayload } from '
 import { ChildPanel } from './child-panel';
 import { CommentsPanel } from './comments-panel';
 import { FormCard } from './form-card';
-import { Project } from './models';
+import { Project, User } from './models';
 
 @Component({
   selector: 'app-project-detail',
@@ -60,8 +60,8 @@ import { Project } from './models';
         [milestones]="p.milestones ?? []"
         (changed)="load()"
       />
-      <app-child-panel [config]="approvalsCfg" [projectId]="p.id" [rows]="p.approvals ?? []" (changed)="load()" />
-      <app-comments-panel [projectId]="p.id" [milestones]="p.milestones ?? []" [deliverables]="p.deliverables ?? []" />
+      <app-child-panel [config]="approvalsCfg" [projectId]="p.id" [rows]="p.approvals ?? []" [users]="users()" (changed)="load()" />
+      <app-comments-panel [users]="users()" [projectId]="p.id" [milestones]="p.milestones ?? []" [deliverables]="p.deliverables ?? []" />
     }
   `,
 })
@@ -76,6 +76,7 @@ export class ProjectDetail implements OnInit {
   protected readonly approvalsCfg = APPROVALS;
 
   protected readonly project = signal<Project | null>(null);
+  protected readonly users = signal<User[]>([]);
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -83,6 +84,7 @@ export class ProjectDetail implements OnInit {
   private id = 0;
 
   ngOnInit(): void {
+    this.api.activeUsers().subscribe({ next: (r) => this.users.set(r.data), error: () => this.users.set([]) });
     this.route.paramMap.subscribe((params) => {
       this.id = Number(params.get('id'));
       this.load();

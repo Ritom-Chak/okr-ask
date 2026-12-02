@@ -11,6 +11,7 @@ import {
   EntityName,
   Milestone,
   Project,
+  User,
 } from '@app/common';
 import {
   CreateCommentDto,
@@ -32,6 +33,7 @@ export class CommentsService {
     private readonly milestones: Repository<Milestone>,
     @InjectRepository(Deliverable)
     private readonly deliverables: Repository<Deliverable>,
+    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
   private async assertProject(projectId: number): Promise<void> {
@@ -115,6 +117,25 @@ export class CommentsService {
       .getMany();
   }
 
+  // The author is a user when userId is given, otherwise the typed name or the demo default.
+  private async resolveAuthor(dto: CreateCommentDto) {
+    if (dto.userId === undefined) {
+      return {
+        name: dto.name?.trim() || DEFAULT_NAME,
+        email: dto.email ?? DEFAULT_EMAIL,
+        userId: undefined,
+      };
+    }
+    const user = await this.users.findOne({ where: { id: dto.userId } });
+    if (!user) {
+      throw new BadRequestException(`userId ${dto.userId} does not exist`);
+    }
+    if (!user.isActive) {
+      throw new BadRequestException(`User ${user.name} is not active`);
+    }
+    return { name: user.name, email: user.email, userId: user.id };
+  }
+
   async create(projectId: number, dto: CreateCommentDto): Promise<Comment> {
     await this.assertProject(projectId);
     const target = await this.resolveTarget(
@@ -122,11 +143,11 @@ export class CommentsService {
       dto.entityName,
       dto.entityId,
     );
+    const author = await this.resolveAuthor(dto);
     return this.comments.save(
       this.comments.create({
         message: dto.message.trim(),
-        name: dto.name?.trim() || DEFAULT_NAME,
-        email: dto.email ?? DEFAULT_EMAIL,
+        ...author,
         ...target,
       }),
     );
