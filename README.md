@@ -65,19 +65,6 @@ Assignee           polymorphic: user + entityName + entityId + role
 Health labels are Healthy, Needs Attention and At Risk. The generator will compute
 them with the same rules as MyPrism's project dashboard.
 
-### Differences from MyPrism (kept deliberately small)
-
-| MyPrism | Here | Why |
-| --- | --- | --- |
-| Separate microservices | One service | Keeps the dissertation about the NL layer, not messaging |
-| Cross-service links through relation tables | Plain join tables (Initiative-Project) | Simple, typed joins for query generation |
-| Per-entity `*User` tables and `Assignee` | One polymorphic `Assignee` with a role | Same "unassigned" meaning with less code |
-| `ProjectStatus` entity with a category | `statusCategory` column on `Project` | The health rules read only the category |
-| `MeasurementType` / `UnitOfMeasure` entities | Text columns on `KeyResult` | Not needed for the study |
-| Approvals in the Action service | Small `Approval` table | Health rules only check for pending approvals |
-| Users in another service, copied as strings | `User` table | Needed to generate 700-1000 users |
-| Audit columns `createdBy` etc. | Only `createdAt`, `updatedAt`, `deletedAt` | Not needed |
-| Auth, tenancy, messaging, telemetry | Left out | Not part of the research |
 
 ## Next steps
 
