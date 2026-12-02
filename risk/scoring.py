@@ -105,3 +105,21 @@ def roll_up(S, frames):
                    chance_at_least_one_fails=('risk', at_least_one))
               .reset_index().rename(columns={'title': 'initiative'})
               .sort_values('chance_at_least_one_fails', ascending=False))
+
+
+def roll_up_levels(S, frames):
+    """Today's roll-up for key results and objectives, the same three ways as roll_up does for initiatives.
+
+    A project counts once in each group it belongs to. Returns {level: table sorted by chance at least one fails}."""
+    from .hierarchy import group_titles, project_groups
+    pairs, titles = project_groups(frames), group_titles(frames)
+    out = {}
+    for level in ['key result', 'objective']:
+        J = pairs[level].merge(S[['id', 'risk']], left_on='project_id', right_on='id')
+        if J.empty:
+            continue
+        t = (J.groupby('group_id').agg(projects_scored=('risk', 'size'), plain_average=('risk', 'mean'),
+                                       worst_project=('risk', 'max'), chance_at_least_one_fails=('risk', at_least_one)).reset_index())
+        t.insert(1, level.replace(' ', '_'), t.group_id.map(titles[level]))
+        out[level] = t.drop(columns='group_id').sort_values('chance_at_least_one_fails', ascending=False).reset_index(drop=True)
+    return out

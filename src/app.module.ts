@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigParameters, ENTITIES } from '@app/common';
 import { AppController } from './app.controller';
 import { envValidationSchema } from './config/env.validation';
+import { OkrModule } from './okr/okr.module';
 import { ProjectsModule } from './projects/projects.module';
 import { UsersModule } from './users/users.module';
 
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module';
     }),
     ProjectsModule,
     UsersModule,
+    OkrModule,
   ],
   controllers: [AppController],
 })

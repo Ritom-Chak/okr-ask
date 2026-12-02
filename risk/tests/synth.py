@@ -36,8 +36,17 @@ def make_frames(n=120, seed=0, with_comments=False, start='2025-01-01'):
     approvals = pd.DataFrame(A) if A else cols(['id', 'projectId', 'status', 'createdAt', 'decidedAt'])
     comments = pd.DataFrame(C) if C else cols(['id', 'message', 'entityName', 'entityId', 'createdAt'])
     links = pd.DataFrame(dict(projectId=list(range(1, n + 1)), initiativeId=[1 + i // 3 for i in range(n)]))
+    n_init = n // 3 + 1
+    # initiatives 1..n_init; key result k holds initiatives 2k-1 and 2k (initiative 5 is also in key result 1);
+    # objective o holds key results 2o-1 and 2o
+    kr_links = pd.DataFrame(dict(initiativeId=list(range(1, n_init + 1)) + [5], keyResultId=[1 + (i - 1) // 2 for i in range(1, n_init + 1)] + [1]))
+    n_kr = int(kr_links.keyResultId.max())
+    key_results = pd.DataFrame(dict(id=range(1, n_kr + 1), title=[f'KR{k}' for k in range(1, n_kr + 1)],
+                                    objectiveId=[1 + (k - 1) // 2 for k in range(1, n_kr + 1)]))
+    objectives = pd.DataFrame(dict(id=range(1, int(key_results.objectiveId.max()) + 1), title='O'))
     return Frames(pd.DataFrame(P), pd.DataFrame(M), cols(['id', 'projectId', 'dueDate', 'status']), approvals, comments,
-                  cols(['entityName', 'entityId', 'userId']), pd.DataFrame(dict(id=range(1, n // 3 + 2), title='I')), links)
+                  cols(['entityName', 'entityId', 'userId']), pd.DataFrame(dict(id=range(1, n_init + 1), title='I')), links,
+                  key_results, objectives, kr_links)
 
 
 def empty_owner():

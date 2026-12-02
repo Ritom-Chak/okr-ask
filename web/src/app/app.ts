@@ -9,6 +9,7 @@ import { ApiService } from './api.service';
     <header>
       <a routerLink="/" class="brand">okr-ask</a>
       <a routerLink="/">Projects</a>
+      <a routerLink="/okr">Objectives</a>
       <a routerLink="/users">Users</a>
       <span class="spacer"></span>
       <span class="muted"><span class="dot" [class.ok]="up() === true" [class.bad]="up() === false"></span>{{ label() }}</span>

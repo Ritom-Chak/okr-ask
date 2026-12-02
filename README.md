@@ -36,6 +36,8 @@ cd web && npm install && npm start   # UI on http://localhost:4200 (proxies /nlq
 
 Users are managed at `/nlq/users` (list, create, edit, delete) and on the Users page. A comment is posted as a chosen user, and an approval's "requested by" is picked from the active users.
 
+The OKR hierarchy is managed at `/nlq/objectives`, `/nlq/key-results` and `/nlq/initiatives` (list, create, edit, delete), with `GET /nlq/hierarchy` returning the whole tree (objective, key result, initiative, project). `PUT /nlq/initiatives/:id/key-results` (`{keyResultIds}`) and `PUT /nlq/projects/:id/initiatives` (`{initiativeIds}`) replace the links. An objective with key results cannot be deleted. In the web app: the Objectives page, and an Initiatives panel on each project.
+
 Comments can be added on the project, a milestone or a deliverable (`/nlq/projects/:id/comments`). The risk notebook reads the same rows, so a new comment shows up on its next run.
 
 Notes: health is computed by the API, so the UI only shows it. Clearing a field in an edit form leaves the old value, because the API treats a missing field as "no change".

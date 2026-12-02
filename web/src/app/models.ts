@@ -88,3 +88,16 @@ export interface User {
   orgUnitId?: number;
   orgUnitName?: string;
 }
+
+// Objective > key result > initiative > project, from GET /nlq/hierarchy.
+export interface TreeProject { id: number; title: string; status?: string; health?: string }
+export interface TreeInitiative { id: number; title: string; status?: string; projects: TreeProject[] }
+export interface TreeKeyResult { id: number; title: string; status?: string; progress?: number; initiatives: TreeInitiative[] }
+export interface TreeObjective { id: number; title: string; status?: string; keyResults: TreeKeyResult[] }
+export interface Hierarchy {
+  objectives: TreeObjective[];
+  keyResultsWithoutObjective: { id: number; title: string; status?: string }[];
+  initiativesWithoutKeyResult: TreeInitiative[];
+}
+export interface InitiativeRef { id: number; title: string; status?: string }
+export type Level = 'objectives' | 'key-results' | 'initiatives';

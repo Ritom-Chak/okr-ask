@@ -1,6 +1,6 @@
 """Connect to the database and load every table the pipeline needs."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import quote_plus
 
 import pandas as pd
@@ -62,6 +62,10 @@ class Frames:
     assignees: pd.DataFrame
     initiatives: pd.DataFrame
     links: pd.DataFrame          # project_initiatives_initiative: projectId, initiativeId
+    # Higher levels of the hierarchy (Phase 3). Empty when the tables are missing, so older databases still work.
+    key_results: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=['id', 'title', 'objectiveId']))
+    objectives: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=['id', 'title']))
+    kr_links: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=['initiativeId', 'keyResultId']))
 
     def counts(self):
         return {k: len(v) for k, v in self.__dict__.items()}
@@ -87,6 +91,14 @@ def parse_dates(frames: Frames) -> Frames:
     return frames
 
 
+def read_optional(engine, name, columns, soft_deleted=True):
+    """Like read_table, but an empty table with these columns when the table does not exist."""
+    try:
+        return read_table(engine, name, soft_deleted)
+    except Exception:
+        return pd.DataFrame(columns=columns)
+
+
 def load_frames(engine) -> Frames:
     frames = Frames(
         projects=read_table(engine, 'project'), milestones=read_table(engine, 'milestone'),
@@ -94,6 +106,9 @@ def load_frames(engine) -> Frames:
         comments=read_table(engine, 'comment'), assignees=read_table(engine, 'assignee'),
         initiatives=read_table(engine, 'initiative'),
         links=read_table(engine, 'project_initiatives_initiative', soft_deleted=False),
+        key_results=read_optional(engine, 'key_result', ['id', 'title', 'objectiveId']),
+        objectives=read_optional(engine, 'objective', ['id', 'title']),
+        kr_links=read_optional(engine, 'initiative_key_results_key_result', ['initiativeId', 'keyResultId'], soft_deleted=False),
     )
     return parse_dates(frames)
 

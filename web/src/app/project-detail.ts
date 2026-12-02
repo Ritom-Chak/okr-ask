@@ -5,11 +5,12 @@ import { APPROVALS, DELIVERABLES, MILESTONES, PROJECT_FIELDS, toPayload } from '
 import { ChildPanel } from './child-panel';
 import { CommentsPanel } from './comments-panel';
 import { FormCard } from './form-card';
+import { InitiativesPanel } from './initiatives-panel';
 import { Project, User } from './models';
 
 @Component({
   selector: 'app-project-detail',
-  imports: [RouterLink, ChildPanel, CommentsPanel, FormCard],
+  imports: [RouterLink, ChildPanel, CommentsPanel, FormCard, InitiativesPanel],
   template: `
     <p><a routerLink="/">← All projects</a></p>
     @if (error() && !project()) {
@@ -52,6 +53,7 @@ import { Project, User } from './models';
         />
       }
 
+      <app-initiatives-panel [projectId]="p.id" />
       <app-child-panel [config]="milestonesCfg" [projectId]="p.id" [rows]="p.milestones ?? []" (changed)="load()" />
       <app-child-panel
         [config]="deliverablesCfg"

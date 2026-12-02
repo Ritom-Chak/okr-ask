@@ -8,6 +8,7 @@ files, so projects, milestones, approvals and comments created through the API a
 | `risk/db.py` | Connects using `.env` (read-only user first; `DATABASE_URL` overrides), loads every table, skips soft-deleted rows |
 | `risk/tone.py` | Trains the comment-tone text model on the simulated study comments and applies it to database comments |
 | `risk/panel.py` | **Phase 1.** Rebuilds one row per project per week from database dates; label = a milestone due in the next 4 weeks was achieved late or is still not achieved |
+| `risk/hierarchy.py` | **Phase 3 up the hierarchy**: groups projects by initiative, key result and objective; compares the three roll-ups at each level; paired bootstrap over groups with Holm adjustment |
 | `risk/study.py` | **Phase 2** (rules, project signs, comments only, combined; logistic and boosting; project-grouped cross-validation, repeated) and **Phase 3** (plain average, worst project, chance at least one fails, by initiative) |
 | `risk/scoring.py` | Scores every in-progress project today and rolls it up to initiatives, with the signs that drive each score |
 | `risk/pipeline.py` | `run()` ties it together; the CLI and the notebook both call it |
@@ -54,3 +55,16 @@ Install: `pip install -r generator/requirements.txt jupyter` in a virtualenv.
 
 What is **not** tested here: a live MySQL server (the tests use SQLite and in-memory data), so run `python -m risk` once against
 your Docker database after any schema change.
+
+
+## Phase 3 up the hierarchy and the significance test
+
+- Levels: initiative, key result, objective. A group's projects are the distinct projects linked to it (key results and
+  objectives reach projects through their initiatives). A project is counted once inside a group and in every group it belongs to.
+- A group has trouble in a week when at least one of its projects does; groups need 2 or more projects that week.
+- Methods at each level: plain average, worst project, chance at least one fails.
+- Test: for "worst project vs plain average" and "chance at least one fails vs plain average" at each level, the
+  difference in ROC-AUC with a 95% interval from a paired bootstrap that resamples whole groups (their weeks are not
+  independent), p-value, then Holm adjustment across all comparisons. Setting `bootstrap` (default 1000, minimum 100).
+- Outputs: `phase3_levels.csv`, `phase3_tests.csv`, `key_result_scores.csv`, `objective_scores.csv`, and a section in `summary.md`.
+- Missing key result or objective tables are skipped with a note. The Phase 2 model comparison still has no significance test.

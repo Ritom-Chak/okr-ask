@@ -1,13 +1,14 @@
 import { ChildPath, Row } from './models';
 
 // Field lists for the forms. Option values copy the enums in src/common/constants/status.enum.ts.
-export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'milestone' | 'user' | 'bool';
+export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'number' | 'milestone' | 'user' | 'bool' | 'ref';
 
 export interface Field {
   key: string;
   label: string;
   type: FieldType;
   options?: string[];
+  refs?: { id: number; label: string }[];   // for type 'ref': a pick from other rows
   required?: boolean;
   max?: number;
 }
@@ -51,6 +52,43 @@ export const USER_FIELDS: Field[] = [
   { key: 'userType', label: 'Type', type: 'text' },
   { key: 'isActive', label: 'Active', type: 'bool' },
   { key: 'orgUnitId', label: 'Org unit id', type: 'number' },
+];
+
+export const OBJECTIVE_FIELDS: Field[] = [
+  { key: 'title', label: 'Title', type: 'text', required: true },
+  { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Committed', 'In Progress', 'Achieved', 'Abandoned'] },
+  { key: 'period', label: 'Period (year)', type: 'text' },
+  { key: 'startDate', label: 'Start date', type: 'date' },
+  { key: 'endDate', label: 'End date', type: 'date' },
+  { key: 'description', label: 'Description', type: 'textarea' },
+];
+
+export const KEY_RESULT_FIELDS: Field[] = [
+  { key: 'title', label: 'Title', type: 'text', required: true },
+  { key: 'objectiveId', label: 'Objective', type: 'ref' },
+  { key: 'status', label: 'Status', type: 'select', options: ['Not Started', 'On Track', 'At Risk', 'Off Track', 'Achieved'] },
+  { key: 'progress', label: 'Progress %', type: 'number', max: 100 },
+  { key: 'measurementType', label: 'Measure', type: 'text' },
+  { key: 'unitOfMeasure', label: 'Unit', type: 'text' },
+  { key: 'baselineValue', label: 'Baseline', type: 'number' },
+  { key: 'targetValue', label: 'Target', type: 'number' },
+  { key: 'currentValue', label: 'Current', type: 'number' },
+  { key: 'period', label: 'Period (year)', type: 'text' },
+  { key: 'startDate', label: 'Start date', type: 'date' },
+  { key: 'endDate', label: 'End date', type: 'date' },
+  { key: 'description', label: 'Description', type: 'textarea' },
+];
+
+export const INITIATIVE_FIELDS: Field[] = [
+  { key: 'title', label: 'Title', type: 'text', required: true },
+  { key: 'status', label: 'Status', type: 'select', options: ['Planned', 'In Progress', 'On Hold', 'Completed', 'Cancelled'] },
+  { key: 'priority', label: 'Priority', type: 'select', options: PRIORITY },
+  { key: 'phase', label: 'Phase', type: 'text' },
+  { key: 'domain', label: 'Domain', type: 'text' },
+  { key: 'period', label: 'Period (year)', type: 'text' },
+  { key: 'startDate', label: 'Start date', type: 'date' },
+  { key: 'endDate', label: 'End date', type: 'date' },
+  { key: 'description', label: 'Description', type: 'textarea' },
 ];
 
 export const MILESTONES: PanelConfig = {
@@ -106,7 +144,7 @@ export function toForm(row: Row, fields: Field[]): Row {
   const out: Row = {};
   for (const f of fields) {
     const v = row[f.key];
-    if (v === null || v === undefined) out[f.key] = f.type === 'milestone' || f.type === 'user' ? null : f.type === 'bool' ? true : '';
+    if (v === null || v === undefined) out[f.key] = f.type === 'milestone' || f.type === 'user' || f.type === 'ref' ? null : f.type === 'bool' ? true : '';
     else out[f.key] = f.type === 'date' ? String(v).slice(0, 10) : v;
   }
   return out;
@@ -118,7 +156,7 @@ export function toPayload(values: Row, fields: Field[]): Row {
   for (const f of fields) {
     const v = values[f.key];
     if (v === '' || v === null || v === undefined) continue;
-    out[f.key] = f.type === 'number' || f.type === 'milestone' || f.type === 'user' ? Number(v) : v;
+    out[f.key] = f.type === 'number' || f.type === 'milestone' || f.type === 'user' || f.type === 'ref' ? Number(v) : v;
   }
   return out;
 }

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ChildPath, Comment, Page, Project, Row, User } from './models';
+import { ChildPath, Comment, Hierarchy, InitiativeRef, Level, Page, Project, Row, User } from './models';
 
 // The API prefix is /nlq. The dev server proxies it to the NestJS app (see proxy.conf.json).
 const BASE = '/nlq';
@@ -97,6 +97,42 @@ export class ApiService {
 
   deleteComment(projectId: number, id: number): Observable<unknown> {
     return this.http.delete(`${BASE}/projects/${projectId}/comments/${id}`);
+  }
+
+  hierarchy(): Observable<Hierarchy> {
+    return this.http.get<Hierarchy>(`${BASE}/hierarchy`);
+  }
+
+  listLevel(level: Level, limit = 200): Observable<Page<Row>> {
+    return this.http.get<Page<Row>>(`${BASE}/${level}`, { params: new HttpParams().set('limit', limit) });
+  }
+
+  getLevel(level: Level, id: number): Observable<Row> {
+    return this.http.get<Row>(`${BASE}/${level}/${id}`);
+  }
+
+  createLevel(level: Level, body: Row): Observable<Row> {
+    return this.http.post<Row>(`${BASE}/${level}`, body);
+  }
+
+  updateLevel(level: Level, id: number, body: Row): Observable<Row> {
+    return this.http.put<Row>(`${BASE}/${level}/${id}`, body);
+  }
+
+  deleteLevel(level: Level, id: number): Observable<unknown> {
+    return this.http.delete(`${BASE}/${level}/${id}`);
+  }
+
+  setInitiativeKeyResults(initiativeId: number, keyResultIds: number[]): Observable<Row> {
+    return this.http.put<Row>(`${BASE}/initiatives/${initiativeId}/key-results`, { keyResultIds });
+  }
+
+  projectInitiatives(projectId: number): Observable<InitiativeRef[]> {
+    return this.http.get<InitiativeRef[]>(`${BASE}/projects/${projectId}/initiatives`);
+  }
+
+  setProjectInitiatives(projectId: number, initiativeIds: number[]): Observable<InitiativeRef[]> {
+    return this.http.put<InitiativeRef[]>(`${BASE}/projects/${projectId}/initiatives`, { initiativeIds });
   }
 
   // Turns an HTTP error into one readable line (Nest sends message as text or a list).

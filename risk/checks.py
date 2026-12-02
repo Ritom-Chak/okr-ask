@@ -48,5 +48,15 @@ def clean(frames: Frames, as_of):
     missing = ~L.projectId.isin(P.id) | ~L.initiativeId.isin(frames.initiatives.id)
     note('links to a missing project or initiative', missing.sum(), 'ignored'); L = L[~missing]
 
-    cleaned = Frames(P, M, D, A, C, frames.assignees, frames.initiatives, L)
+    # Higher levels of the hierarchy: bad rows are dropped so the roll-up never counts a project through a broken link
+    K, O, KL = frames.key_results.copy(), frames.objectives.copy(), frames.kr_links.copy()
+    dup = KL.duplicated(['initiativeId', 'keyResultId'])
+    note('duplicate initiative-key result links', dup.sum(), 'counted once'); KL = KL[~dup]
+    missing = ~KL.initiativeId.isin(frames.initiatives.id) | ~KL.keyResultId.isin(K.id)
+    note('initiative-key result links to a missing initiative or key result', missing.sum(), 'ignored'); KL = KL[~missing]
+    no_obj = K.objectiveId.notna() & ~K.objectiveId.isin(O.id)
+    note('key results pointing at a missing objective', no_obj.sum(), 'left out of the objective roll-up')
+    K.loc[no_obj, 'objectiveId'] = pd.NA
+
+    cleaned = Frames(P, M, D, A, C, frames.assignees, frames.initiatives, L, K, O, KL)
     return cleaned, pd.DataFrame(report).set_index('check')

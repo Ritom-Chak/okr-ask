@@ -42,6 +42,14 @@ import { Milestone, Row, User } from './models';
                   }
                 </select>
               }
+              @case ('ref') {
+                <select [name]="f.key" [(ngModel)]="form[f.key]">
+                  <option [ngValue]="null">(none)</option>
+                  @for (r of f.refs ?? []; track r.id) {
+                    <option [ngValue]="r.id">{{ r.label }}</option>
+                  }
+                </select>
+              }
               @case ('bool') {
                 <select [name]="f.key" [(ngModel)]="form[f.key]">
                   <option [ngValue]="true">Yes</option>

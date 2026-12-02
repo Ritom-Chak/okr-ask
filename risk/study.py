@@ -113,21 +113,29 @@ def noisy_or(p):
     return 1 - np.prod(1 - np.asarray(p))
 
 
+def group_week_table(panel, pairs, p, min_projects=2):
+    """One row per group (initiative, key result or objective) and calendar week.
+
+    pairs: project_id, group_id (each pair once, so a project is counted once per group).
+    p: a risk per panel row. A group has trouble in a week when at least one of its projects does.
+    Groups with fewer than min_projects projects in that week are left out."""
+    d = panel[['project_id', 'y_4w']].assign(week_start=panel.week.dt.to_period('W').dt.start_time, p=np.asarray(p))
+    j = d.merge(pairs[['project_id', 'group_id']].drop_duplicates(), on='project_id')
+    t = (j.groupby(['group_id', 'week_start'])
+          .agg(n_projects=('p', 'size'), average=('p', 'mean'), worst=('p', 'max'), at_least_one=('p', noisy_or),
+               y=('y_4w', 'max')).reset_index())
+    return t[t.n_projects >= min_projects]
+
+
 def run_phase3(panel, links, oof, repeats=5, base=None):
     """Compare ways of combining project risks into one initiative risk per week. An initiative has trouble in a week
     when at least one of its projects does. One-project initiatives are skipped."""
     if base is None:
         base = BASE_MODEL if any(k[0] == BASE_MODEL for k in oof) else 'project signs / logistic'
-    link = links[['projectId', 'initiativeId']].drop_duplicates()
-    week_start = panel.week.dt.to_period('W').dt.start_time
+    pairs = links[['projectId', 'initiativeId']].drop_duplicates().rename(columns={'projectId': 'project_id', 'initiativeId': 'group_id'})
     out = []
     for seed in range(repeats):
-        d = panel[['project_id', 'y_4w']].assign(week_start=week_start, p=oof[(base, seed)])
-        j = d.merge(link, left_on='project_id', right_on='projectId')
-        t = (j.groupby(['initiativeId', 'week_start'])
-              .agg(n_projects=('p', 'size'), average=('p', 'mean'), worst=('p', 'max'), at_least_one=('p', noisy_or),
-                   y=('y_4w', 'max')).reset_index())
-        t = t[t.n_projects >= 2]
+        t = group_week_table(panel, pairs, oof[(base, seed)])
         if t.empty or t.y.nunique() < 2:
             raise ValueError('Not enough initiatives with 2 or more projects and trouble to compare roll-ups.')
         for name in ['average', 'worst', 'at_least_one']:
